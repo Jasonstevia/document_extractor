@@ -65,48 +65,58 @@ The extraction layer contains three specialized modules:
 
 This flow is synchronous in the current PoC because the sample documents are small enough for immediate processing.
 
-## 5. How the Architecture Can Scale Further
+## 5. Target Product Objective
 
-If the application had to move from PoC to production, I would scale it in the following way:
+Although this assignment focuses only on Named Entity Recognition, the architecture is designed so the final product can evolve into a broader document intelligence platform.
 
-### 5.1 Asynchronous Processing
+The final product will be able to:
 
-Large PDF files should not block the API request thread. I would introduce:
+- classify documents
+- summarize documents
+- discover predefined topics
+- recognize named entities
+- answer questions related to the provided document
 
-- a message broker such as Redis or RabbitMQ
-- a worker layer such as Celery workers
+This is why the architecture separates the UI, API layer, and extraction engines. That separation makes it possible to keep the current NER feature as one module while later adding new AI capabilities without redesigning the whole system.
 
-The API would then return a `task_id`, and the client would poll for completion or receive a callback.
+In other words, the current PoC is only the NER slice of a larger product vision.
 
-### 5.2 Security and Confidentiality
+## 6. Interaction with the CMI Information System
 
-Because financial documents are sensitive, I would add:
+The document reader is designed to act as a modular service inside the wider CMI Information System.
 
-- API authentication
-- role-based access control
+It can be invoked through two main channels:
+
+- **UI channel:** an end user uploads a document from the browser and visually inspects the extracted result
+- **API channel:** an upstream internal system sends a document programmatically and receives normalized JSON in return
+
+This means the reader can serve both human users and other CMI applications without changing the extraction logic itself.
+
+## 7. Synchronous and Asynchronous Processing
+
+The architecture supports both synchronous and asynchronous processing depending on document complexity.
+
+- **Synchronous processing:** suitable for short chat files, structured DOCX files, and small PDFs where the result can be returned immediately
+- **Asynchronous processing:** more appropriate for large or expensive PDF workloads, where the API would return a `task_id` and background workers would process the file separately
+
+For this PoC, the implementation is synchronous because the provided sample files are small enough to process directly. In a larger production setup, a message broker and worker layer would be added for heavy documents.
+
+## 8. Confidentiality and Security
+
+Because financial documents can be highly sensitive, the production architecture should include basic security controls.
+
+- temporary storage only during extraction
+- authenticated API access
+- role-based authorization
 - encrypted transport
-- temporary storage only
-- masking of sensitive values before sending data to an external LLM when required
+- masking or redaction of sensitive values before calling an external LLM when required by policy
 
-### 5.3 Better Model Layer
+These controls are important because the system may process confidential counterparties, notionals, and transaction terms.
 
-For chat extraction, I would replace the generic NER baseline with a fine-tuned financial NER model.
-
-For PDFs, I would add a Retrieval-Augmented Generation layer for very large documents so the system can retrieve only the relevant sections before prompting the LLM.
-
-### 5.4 Observability
-
-For production, I would also add:
-
-- structured logs
-- request tracing
-- error monitoring
-- latency monitoring by document type
-
-## 6. Conclusion
+## 9. Conclusion
 
 The chosen architecture is intentionally simple for the PoC but already demonstrates the correct design logic:
 
 - use the right extraction strategy for the right document type
 - expose the reader through both API and UI
-- keep the code modular enough to scale later into an asynchronous and more secure enterprise solution
+- keep the code modular enough to grow later into a wider document intelligence product
